@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libffi-dev \
     shared-mime-info \
     fonts-liberation \
+    libarchive-tools \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
