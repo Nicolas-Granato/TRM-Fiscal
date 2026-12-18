@@ -2,7 +2,7 @@ import { Footer } from "./components/Footer";
 import { GenerateButton } from "./components/GenerateButton";
 import { Navbar } from "./components/Navbar";
 import { StatusAlert } from "./components/StatusAlert";
-import { ZipDropzone } from "./components/ZipDropzone";
+import { ArchiveDropzone } from "./components/ArchiveDropzone";
 import { useFiscalUpload } from "./hooks/useFiscalUpload";
 import "./App.css";
 
@@ -26,11 +26,14 @@ export function App() {
       <main className="main-container">
         <div className="panel-header">
           <h1>Painel de Geração de Arquivos Fiscais</h1>
-          <p>Envie de 1 a 3 lotes (.zip) com XMLs fiscais para gerar os relatórios em PDF</p>
+          <p>
+            Envie de 1 a 3 lotes (.zip ou .rar) com XMLs fiscais para gerar os
+            relatórios em PDF
+          </p>
         </div>
 
         <section className="panel-body">
-          <ZipDropzone
+          <ArchiveDropzone
             files={files}
             isFull={isFull}
             disabled={isLoading}

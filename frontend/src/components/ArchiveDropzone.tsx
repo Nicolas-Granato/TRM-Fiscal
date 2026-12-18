@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
-import { formatFileSize, MAX_ZIP_FILES } from "../utils/fileUtils";
+import { formatFileSize, MAX_ARCHIVE_FILES } from "../utils/fileUtils";
 
-interface ZipDropzoneProps {
+interface ArchiveDropzoneProps {
   files: File[];
   isFull: boolean;
   disabled: boolean;
@@ -10,14 +10,14 @@ interface ZipDropzoneProps {
   onRemoveFile: (index: number) => void;
 }
 
-export function ZipDropzone({
+export function ArchiveDropzone({
   files,
   isFull,
   disabled,
   remainingSlots,
   onFilesAdded,
   onRemoveFile,
-}: ZipDropzoneProps) {
+}: ArchiveDropzoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -58,7 +58,7 @@ export function ZipDropzone({
     <div className="upload-box-card">
       <div className="upload-box-header">
         <span className="upload-box-icon">📦</span>
-        <h3>Pacotes de XMLs (.ZIP) [Máx. {MAX_ZIP_FILES}]</h3>
+        <h3>Pacotes de XMLs (.ZIP ou .RAR) [Máx. {MAX_ARCHIVE_FILES}]</h3>
       </div>
 
       <div
@@ -73,7 +73,7 @@ export function ZipDropzone({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".zip,application/zip"
+          accept=".zip,.rar,application/zip,application/x-rar-compressed,application/vnd.rar"
           multiple
           hidden
           onChange={handleInputChange}
@@ -84,17 +84,20 @@ export function ZipDropzone({
           <div className="dropzone-content">
             <span className="dropzone-plus">+</span>
             <span className="dropzone-text">
-              Arraste ou clique para selecionar os pacotes .ZIP
+              Arraste ou clique para selecionar os pacotes .ZIP ou .RAR
             </span>
             <span className="dropzone-hint">
-              Slots disponíveis: {remainingSlots} de {MAX_ZIP_FILES}
+              Slots disponíveis: {remainingSlots} de {MAX_ARCHIVE_FILES}
             </span>
           </div>
         ) : (
           <div className="inner-files-wrapper">
             <ul className="inner-file-list">
               {files.map((file, index) => (
-                <li key={`${file.name}-${file.size}-${index}`} className="inner-file-item">
+                <li
+                  key={`${file.name}-${file.size}-${index}`}
+                  className="inner-file-item"
+                >
                   <div className="inner-file-left">
                     <span className="inner-file-icon">📦</span>
                     <div className="inner-file-details">
@@ -133,7 +136,7 @@ export function ZipDropzone({
                 }}
                 disabled={disabled}
               >
-                + Adicionar outro pacote .ZIP ({remainingSlots} restante
+                + Adicionar outro pacote .ZIP ou .RAR ({remainingSlots} restante
                 {remainingSlots > 1 ? "s" : ""})
               </button>
             )}

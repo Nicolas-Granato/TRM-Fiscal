@@ -1,7 +1,8 @@
-export const MAX_ZIP_FILES = 3;
+export const MAX_ARCHIVE_FILES = 3;
 
-export function isZipFile(file: File): boolean {
-  return file.name.toLowerCase().endsWith(".zip");
+export function isArchiveFile(file: File): boolean {
+  const lower = file.name.toLowerCase();
+  return lower.endsWith(".zip") || lower.endsWith(".rar");
 }
 
 export function formatFileSize(bytes: number): string {

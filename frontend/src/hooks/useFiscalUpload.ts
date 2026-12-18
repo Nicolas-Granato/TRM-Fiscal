@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { generateFiscalReports } from "../services/fiscalApi";
-import { isZipFile, MAX_ZIP_FILES } from "../utils/fileUtils";
+import { isArchiveFile, MAX_ARCHIVE_FILES } from "../utils/fileUtils";
 
 export function useFiscalUpload() {
   const [files, setFiles] = useState<File[]>([]);
@@ -18,31 +18,28 @@ export function useFiscalUpload() {
     clearFeedback();
 
     const selected = Array.from(incomingFiles);
-    const validZips = selected.filter(isZipFile);
+    const validArchives = selected.filter(isArchiveFile);
 
-    if (validZips.length !== selected.length) {
-      setErrorMsg("Apenas arquivos no formato .zip são permitidos.");
+    if (validArchives.length !== selected.length) {
+      setErrorMsg("Apenas arquivos nos formatos .zip ou .rar são permitidos.");
     }
 
     setFiles((prev) => {
       const combined = [...prev];
-      let rejectedByLimit = false;
 
-      for (const zip of validZips) {
+      for (const archive of validArchives) {
         const alreadyExists = combined.some(
-          (item) => item.name === zip.name && item.size === zip.size
+          (item) => item.name === archive.name && item.size === archive.size
         );
-        if (!alreadyExists) {
-          if (combined.length < MAX_ZIP_FILES) {
-            combined.push(zip);
-          } else {
-            rejectedByLimit = true;
-          }
+        if (!alreadyExists && combined.length < MAX_ARCHIVE_FILES) {
+          combined.push(archive);
         }
       }
 
-      if (rejectedByLimit) {
-        setErrorMsg(`Limite máximo de ${MAX_ZIP_FILES} arquivos .zip atingido.`);
+      if (prev.length + validArchives.length > MAX_ARCHIVE_FILES) {
+        setErrorMsg(
+          `Limite máximo de ${MAX_ARCHIVE_FILES} arquivos (.zip ou .rar) atingido.`
+        );
       }
 
       return combined;
@@ -77,8 +74,8 @@ export function useFiscalUpload() {
     isLoading,
     errorMsg,
     successMsg,
-    remainingSlots: MAX_ZIP_FILES - files.length,
-    isFull: files.length >= MAX_ZIP_FILES,
+    remainingSlots: MAX_ARCHIVE_FILES - files.length,
+    isFull: files.length >= MAX_ARCHIVE_FILES,
     addFiles,
     removeFile,
     submitReports,
