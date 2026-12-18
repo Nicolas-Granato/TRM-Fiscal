@@ -2,10 +2,11 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Callable, Optional, Union
 
-from backend.src.services.pipelines.arquives.arquives_type import ArchiveType, detect_archive_type
 from backend.src.database.scripts.cancel_xml_query import CANCEL_XML
 from backend.src.database.scripts.insert_xml_query import INSERT_XML
+from backend.src.extractors.encoding.encoding_resolver import EncodingResolver
 from backend.src.extractors.xml_parser import XmlParser
+from backend.src.services.pipelines.arquives.arquives_type import ArchiveType, detect_archive_type
 
 ArchiveInput = Union[ArchiveType, bytes]
 
@@ -41,8 +42,11 @@ class FiscalPipeline:
     @classmethod
     def _extract_cancel_event_key(cls, xml_bytes: bytes) -> Optional[str]:
         try:
-            root = ET.fromstring(xml_bytes)
+            root = EncodingResolver.parse_xml_root(xml_bytes)
         except (ET.ParseError, ValueError, TypeError):
+            return None
+
+        if root is None:
             return None
 
         tp_evento = XmlParser.get_tag_text(root, "tpEvento")

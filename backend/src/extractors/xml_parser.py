@@ -3,6 +3,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Optional
 
+from backend.src.extractors.encoding.encoding_resolver import EncodingResolver
+
 
 class XmlParser:
     ACCESS_KEY_LENGTH = 44
@@ -54,8 +56,11 @@ class XmlParser:
     def extract_canceled_key_from_nfe(cls, xml_bytes: bytes) -> Optional[str]:
         """Retorna a chNF se o próprio XML da NF-e/NFC-e estiver com cStat de cancelamento (101, 135, 151)."""
         try:
-            root = ET.fromstring(xml_bytes)
+            root = EncodingResolver.parse_xml_root(xml_bytes)
         except (ET.ParseError, ValueError, TypeError):
+            return None
+
+        if root is None:
             return None
 
         prot_node = cls._find_node(root, "infProt")
@@ -89,9 +94,12 @@ class XmlParser:
             root = (
                 xml_bytes
                 if isinstance(xml_bytes, ET.Element)
-                else ET.fromstring(xml_bytes)
+                else EncodingResolver.parse_xml_root(xml_bytes)
             )
         except (ET.ParseError, ValueError, TypeError):
+            return None, None
+
+        if root is None:
             return None, None
 
         infNFe_node = cls._find_node(root, "infNFe")
@@ -126,7 +134,9 @@ class XmlParser:
         xmls_batch: list,
     ) -> None:
         try:
-            root = ET.fromstring(xml_bytes)
+            root = EncodingResolver.parse_xml_root(xml_bytes)
+            if root is None:
+                return
 
             ide_node = cls._find_node(root, "ide")
             if ide_node is None:
