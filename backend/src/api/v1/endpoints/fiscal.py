@@ -2,6 +2,7 @@ from typing import Optional
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi.responses import Response
 
+from backend.src.services.pipelines.arquives.arquives_type import ArchiveType, detect_archive_type
 from backend.src.database.session_manager.session_manager import DuckDBSession
 from backend.src.schemas.api_schema import ErrorResponseSchema, HealthResponseSchema
 from backend.src.schemas.export_schema import ReportFiltersSchema
@@ -10,13 +11,43 @@ from backend.src.services.pipelines.fiscal_pipeline import FiscalPipeline
 
 router = APIRouter(prefix="/fiscal", tags=["Fiscal"])
 
+ALLOWED_ARCHIVE_EXTENSIONS = (".zip", ".rar")
 
-def _validate_zip_file(upload: Optional[UploadFile]) -> None:
-    if upload and upload.filename and not upload.filename.lower().endswith(".zip"):
+
+def _validate_archive_file(upload: Optional[UploadFile]) -> None:
+    if upload and upload.filename and not upload.filename.lower().endswith(ALLOWED_ARCHIVE_EXTENSIONS):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"O arquivo '{upload.filename}' é inválido. Envie apenas arquivos .zip.",
+            detail=f"O arquivo '{upload.filename}' é inválido. Envie apenas arquivos .zip ou .rar.",
         )
+
+
+async def _build_archive_from_upload(
+    upload: Optional[UploadFile],
+    required: bool = False,
+) -> Optional[ArchiveType]:
+    if upload is None:
+        return None
+
+    _validate_archive_file(upload)
+    raw_bytes = await upload.read()
+
+    if not raw_bytes:
+        if required:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="O arquivo principal está vazio.",
+            )
+        return None
+
+    filename = upload.filename or "arquivo_upload"
+    try:
+        return detect_archive_type(path=filename, data=raw_bytes)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get(
@@ -33,7 +64,7 @@ async def health_check() -> HealthResponseSchema:
     "/export-reports",
     response_class=Response,
     status_code=status.HTTP_200_OK,
-    summary="Processa XMLs (.zip) e gera relatórios fiscais em PDF (.zip)",
+    summary="Processa XMLs (.zip ou .rar) e gera relatórios fiscais em PDF (.zip)",
     responses={
         200: {
             "content": {"application/zip": {}},
@@ -49,33 +80,23 @@ async def health_check() -> HealthResponseSchema:
         },
         500: {
             "model": ErrorResponseSchema,
-            "description": "Erro interno ao processar banco DuckDB ou gerar PDFs.",
+            "description": "Erro interno ao processar banco DuckDB, extrair RAR ou gerar PDFs.",
         },
     },
 )
 async def export_fiscal_reports(
-    zip_file: UploadFile = File(..., description="Arquivo .zip principal contendo XMLs."),
-    zip_file_2: Optional[UploadFile] = File(default=None, description="Segundo arquivo .zip (opcional)."),
-    zip_file_3: Optional[UploadFile] = File(default=None, description="Terceiro arquivo .zip (opcional)."),
+    file: UploadFile = File(..., description="Arquivo .zip ou .rar principal contendo XMLs."),
+    file_2: Optional[UploadFile] = File(default=None, description="Segundo arquivo .zip ou .rar (opcional)."),
+    file_3: Optional[UploadFile] = File(default=None, description="Terceiro arquivo .zip ou .rar (opcional)."),
 ) -> Response:
-    _validate_zip_file(zip_file)
-    _validate_zip_file(zip_file_2)
-    _validate_zip_file(zip_file_3)
-
-    bytes_1 = await zip_file.read()
-    if not bytes_1:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="O arquivo .zip principal está vazio.",
-        )
-
-    bytes_2 = await zip_file_2.read() if zip_file_2 else None
-    bytes_3 = await zip_file_3.read() if zip_file_3 else None
+    archive_1 = await _build_archive_from_upload(file, required=True)
+    archive_2 = await _build_archive_from_upload(file_2, required=False)
+    archive_3 = await _build_archive_from_upload(file_3, required=False)
 
     pipeline = FiscalPipeline(
-        zip_file=bytes_1,
-        zip_file_2=bytes_2,
-        zip_file_3=bytes_3,
+        file=archive_1,
+        file_2=archive_2,
+        file_3=archive_3,
     )
 
     try:
@@ -94,7 +115,7 @@ async def export_fiscal_reports(
             )
 
             exporter = ReportExporter(session)
-            zip_bytes, zip_filename = exporter.export_zip_bytes(
+            export_bytes, export_filename = exporter.export_zip_bytes(
                 company_cnpj=filters.company_cnpj,
                 cliente_nome=filters.cliente_nome,
             )
@@ -112,9 +133,9 @@ async def export_fiscal_reports(
         ) from exc
 
     return Response(
-        content=zip_bytes,
+        content=export_bytes,
         media_type="application/zip",
         headers={
-            "Content-Disposition": f'attachment; filename="{zip_filename}"',
+            "Content-Disposition": f'attachment; filename="{export_filename}"',
         },
     )
